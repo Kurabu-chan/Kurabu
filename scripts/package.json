@@ -23,7 +23,8 @@
     "scripts": {
         "update-versions": "cross-env TS_NODE_PROJECT=./tsconfig.json ts-node ./update-versions.ts",
         "update-versions-local": "cross-env TS_NODE_PROJECT=./tsconfig.json ts-node ./update-versions-local.ts",
-        "doctor": "cross-env TS_NODE_PROJECT=./tsconfig.json ts-node ./doctor.ts"
+        "doctor": "cross-env TS_NODE_PROJECT=./tsconfig.json ts-node ./doctor.ts",
+        "seed-local-user": "cross-env TS_NODE_PROJECT=./tsconfig.json ts-node ./seed-local-user.ts"
     },
     "keywords": [],
     "author": "",

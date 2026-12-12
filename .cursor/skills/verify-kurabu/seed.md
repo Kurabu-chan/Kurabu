@@ -1,6 +1,6 @@
 # Seeded local user
 
-`scripts/seed-local-user.sh` loads a Kurabu user and MyAnimeList tokens into the database this run owns. The snapshot is not in the repo.
+`scripts/seed-local-user.sh` loads a Kurabu user and MyAnimeList tokens into the database this run owns. The shell holds the lock and runs `scripts/seed-local-user.ts` with ts-node from the repo's Node 18 install. The snapshot is not in the repo.
 
 ## Path
 
