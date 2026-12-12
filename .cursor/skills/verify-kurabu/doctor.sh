@@ -138,6 +138,21 @@ else
   bad "config.json is not pointed at the local API"
 fi
 
+SEED_DIR="${KURABU_SEED_DIR:-$HOME/.config/kurabu/seed}"
+if [[ -f "$SEED_DIR/users-tokens.sql" && -f "$SEED_DIR/register-creds" ]]; then
+  seed_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%OLp' "$1"; }
+  dmode="$(seed_mode "$SEED_DIR")"
+  smode="$(seed_mode "$SEED_DIR/users-tokens.sql")"
+  cmode="$(seed_mode "$SEED_DIR/register-creds")"
+  if [[ "$dmode" == "700" && "$smode" == "600" && "$cmode" == "600" ]]; then
+    ok "seed snapshot present"
+  else
+    bad "seed snapshot modes are dir=$dmode sql=$smode creds=$cmode, expected 700/600/600"
+  fi
+else
+  printf 'NOTE seed snapshot not found; registration and MAL login remain the path\n'
+fi
+
 if [[ "$fail" -ne 0 ]]; then
   printf 'Doctor: this instance is not worth driving.\n'
   exit 1

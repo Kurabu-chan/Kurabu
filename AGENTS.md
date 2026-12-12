@@ -11,3 +11,13 @@ The script scans the evidence directory for secrets, writes PNGs at most 720px w
 `https://raw.githubusercontent.com/Kurabu-chan/Kurabu/<sha>/<slug>/<file>`
 
 Leave out UI dumps (`*.xml`), `NOTES.txt`, MAL authorize or consent frames, client credentials, the MAL test password, tokens, env screens, and the agents' Gmail address. A throwaway `@example.com` registration address may stay. The MAL username `ZeroTwoRafaeltab` may stay.
+
+## Local seed
+
+A seeded Kurabu user lives outside the repo at `~/.config/kurabu/seed/` (mode `700`). Override the directory with `KURABU_SEED_DIR`. The files are `users-tokens.sql`, `register-creds` (`email=` and `password=`), and `README.txt`, each mode `600`. Never commit, print, or put them in evidence.
+
+`scripts/seed-local-user.sh` replaces `"Users"` and `"Tokens"` in `DATABASE_URL` after the API has applied migrations, and leaves `"SequelizeMeta"` as the API wrote it. It re-hashes the Kurabu password with that API's `PASSWORD_ENCR` (the snapshot's ciphertext belongs to a previous key) and does not write the new hash back. The access token is a MyAnimeList JWT. While `exp` is still in the future the script does not call MyAnimeList. When it has expired, the script logs in to the local API and calls `/anime/ranking`, which is the API's refresh path (`refreshFetch`, then `RefreshWebRequestHandler`). Rotated tokens are written back with a temp file in that directory, mode `600`, then rename. The script prints one status line.
+
+The snapshot directory is the source of truth. The script holds an exclusive `flock` on `.seed.lock` for the whole load and refresh, so two runs cannot rotate the same refresh token. The run that refreshes writes the new tokens; a run that was waiting then loads those. Verify-kurabu's Postgres is a container that run owns. The default host port is `54329`, so a second run cannot bind it. The databases are separate. What is shared is the snapshot. Another `KURABU_SEED_DIR` is another MAL account, for runs that must refresh at the same time.
+
+If the refresh token is rejected, the script does not rewrite the snapshot. Redo the one-time MAL login with verify-kurabu's registration path. See `.cursor/skills/verify-kurabu/seed.md`.

@@ -27,6 +27,7 @@ These defaults are the zerotwo checkout (user `rafaeltab`, SDK under that home d
 | `KURABU_MAL_CLIENT_ENV` | `$HOME/.config/kurabu/mal-client.env` | Zerotwo only. Mode `600`. Two lines, `CLIENT_ID` and `CLIENT_SECRET`. These are the production MAL app credentials. Source this file only into the local API process. Never copy it into `api.env`, evidence, logs, commits, or chat, and never print it. Do not change the MAL app's settings or redirect URIs. |
 | `KURABU_MAL_PASSWORD_FILE` | `$HOME/.config/kurabu/mal-test-password` | Zerotwo only. Mode `600`, no trailing newline. The MyAnimeList password for username `ZeroTwoRafaeltab`. Read it into `adb shell input text` on the real MAL sign-in page. Never print, log, or commit it. Do not type it into Chrome's HTTP authentication dialog. |
 | `KURABU_SEED_SNAPSHOT` | `$HOME/.config/kurabu/seed/users-tokens.sql` | Data-only `pg_dump` of `"Users"`, `"Tokens"`, and `"SequelizeMeta"`. Directory mode `700`, file mode `600`. Kurabu login for that row is `$HOME/.config/kurabu/seed/register-creds` (`email=` and `password=` lines). |
+| `KURABU_SEED_DIR` | `$HOME/.config/kurabu/seed` | Directory `scripts/seed-local-user.sh` reads. Another directory is another MAL account. |
 
 `RUN_ID` is the epoch seconds from `date +%s`. One run, one directory.
 
@@ -270,7 +271,7 @@ The app is usable when the UI shows the Login screen (placeholders `Email` and `
 
 ### Seed user
 
-There is still no `scripts/seed-user`. Do not invent a loader. The snapshot that exists is a data-only dump, not a tool.
+`scripts/seed-local-user.sh` loads that snapshot. The command, the seeded fast path, and the lock are in [seed.md](seed.md).
 
 `KURABU_SEED_SNAPSHOT` defaults to `$HOME/.config/kurabu/seed/users-tokens.sql` (mode `600`, directory mode `700`). It is `pg_dump --data-only` of `"Users"`, `"Tokens"`, and `"SequelizeMeta"`. The Kurabu email and password for that row are in `$HOME/.config/kurabu/seed/register-creds`, not in the repo and not in the MAL password file. The Login screen wants those Kurabu credentials. The Login help text says not to use MyAnimeList credentials there.
 
@@ -280,14 +281,9 @@ A linked run sources `$KURABU_MAL_CLIENT_ENV` into the API only. `LOCALMODE=1` s
 
 After consent, `"Tokens".token` and `"Tokens".refreshtoken` are non-null, and `"Tokens".verifier` and `"Tokens".redirect` are cleared. Confirm that with `IS NOT NULL` only. The app then reaches `Loggedin` and the drawer. Home shows `Currently Airing`. Search for `Cowboy Bebop` shows `Search results for: Cowboy Bebop`. Ranking shows `Top Overall Rankings`. The list screen shows `+status: watching` and then the user's rows. Chrome's accessibility tree often hides the MAL form; the password is still entered with `adb shell input text "$(cat "$KURABU_MAL_PASSWORD_FILE")"` after the password field has focus. Do not press BACK on that page; it leaves Chrome.
 
-One seeded MAL account cannot safely back two verification runs at once. MAL rotates the refresh token. Two worktrees that copy the same `"Tokens".refreshtoken` will invalidate each other on the next refresh. This skill does not build seeding tooling. Options, none of them implemented:
+One seeded MAL account cannot safely back two refreshes at once. MAL rotates the refresh token. `scripts/seed-local-user.sh` holds an exclusive `flock` on `$KURABU_SEED_DIR/.seed.lock` for the whole load and refresh, and the run that refreshes writes the new tokens back into that snapshot. A second account is another `KURABU_SEED_DIR`. See [seed.md](seed.md).
 
-- A lock file (`flock`) so only one verification run refreshes that MAL account at a time.
-- A per-worktree database copy plus a rule that only one worktree is allowed to refresh, and it writes the new refresh token back to the shared snapshot.
-- Refresh once, then redistribute the new access token and refresh token to every waiting worktree before any of them call MAL again.
-- More than one MAL test account, one per concurrent run.
-
-Later runs that do have a linked snapshot restore it into the disposable Postgres and log in through the Login screen. Expo secure store keys are `token` and `registerToken` (`Authentication.ClearStorage`). A fresh emulator does not have them.
+When the script reports the user and tokens present, skip registration and the MAL connect and log in through the Login screen with `register-creds`. The registration path below stays for a rejected refresh token. Expo secure store keys are `token` and `registerToken` (`Authentication.ClearStorage`). A fresh emulator does not have them.
 
 Registration details are in `features/login.md`. The code screen is reachable on this API when `LOCALMODE` is set and `SENDGRID_API_KEY` does not start with `SG.`: `MailServiceProvider` skips the send and leaves `Users.verifCode` populated. Read that code from the local database and type it with `adb shell input text`. Do not use raw digit keyevents; on the numeric pad they submitted a different code. The cells are `TextView`s around y=1339 on a 1080x2340 emulator. Tapping the leftmost cell and then `input text` of the six digits submitted and moved the auth machine to `open URL`.
 
@@ -308,6 +304,7 @@ It exits 0 only when all of the following are true:
 - the recorded emulator serial is online, `sys.boot_completed` is `1`, and `pm path host.exp.exponent` succeeds
 - the Metro pid is alive and `metro.log` contains an `exp://` URL
 - `apps/app/config.json` points at `http://127.0.0.1:$KURABU_API_PORT`
+- the seed snapshot is either absent (registration path) or present with directory mode `700` and file mode `600`
 
 Anything else means the instance is not worth driving. Fix launch, or run cleanup and start a new `RUN_ID`. Do not drive an emulator, API, or database this run did not start.
 
