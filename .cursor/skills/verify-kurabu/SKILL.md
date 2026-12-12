@@ -419,3 +419,7 @@ Failed or not reached:
 ## Maintenance
 
 When a screen, route, or login string changes, update the feature file in the same change. `/maintain-verification-skill` is the loop for keeping this map honest. Do not add a cadence unless someone asks.
+
+## Pull request evidence
+
+Run this skill, then write the PR body with the `pr` skill and embed the screenshots and recording. `scripts/publish-pr-evidence.sh` publishes them. See [AGENTS.md](../../../AGENTS.md).
