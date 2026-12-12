@@ -1,18 +1,7 @@
 {
     "name": "turborepo-basic-shared",
     "version": "0.0.0",
-    "packageManager": "yarn@3.2.4",
-    "workspaces": {
-        "packages": [
-            "apps/*",
-            "packages/*",
-            "sdks/*"
-        ],
-        "nohoist": [
-            "**/react-native",
-            "**/react-native/**"
-        ]
-    },
+    "packageManager": "pnpm@8.15.9",
     "private": true,
     "scripts": {
         "build": "turbo run build",
@@ -28,9 +17,9 @@
         "test:coverage-text": "turbo run test:coverage-text",
         "test:unit": "turbo run test:unit",
         "test": "turbo run test",
-        "postinstall": "yarn husky install",
+        "postinstall": "husky install",
         "docs": "turbo run docs",
-        "doctor": "cd scripts && yarn run doctor"
+        "doctor": "pnpm --filter root-scripts run doctor"
     },
     "devDependencies": {
         "@types/mocha": "^9.1.0",
@@ -39,14 +28,21 @@
         "prettier": "^2.5.1",
         "rimraf": "^3.0.2",
         "ts-node": "^10.9.1",
-        "turbo": "1.5.5"
+        "turbo": "1.13.4"
     },
     "engines": {
-        "yarn": ">=3.2.4",
-        "node": ">=16.0.0 <19"
+        "node": ">=16.0.0 <19",
+        "pnpm": ">=8.15.9 <9"
     },
-    "resolutions": {
-        "swagger-ui-dist": "4.6.0",
-        "@types/react": "18.0.15"
+    "pnpm": {
+        "overrides": {
+            "swagger-ui-dist": "4.6.0",
+            "@types/react": "18.0.15",
+            "logkitty": ">=0.7.1",
+            "yargs-parser": ">=11.1.2",
+            "xmldom": ">=0.5.0",
+            "node-notifier": ">=8.0.1",
+            "y18n": ">=4.0.1"
+        }
     }
 }

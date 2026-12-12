@@ -35,23 +35,23 @@ Two verification runs cannot share `kurabu31`. If `adb devices` already lists an
 
 The installed emulator accepts `-no-window`, `-gpu <mode>`, `-no-audio`, and `-no-boot-anim` (`emulator -help`). `emulator -help-gpu` names the software renderer `swiftshader` and does not list `swiftshader_indirect`. A live boot with `-gpu swiftshader_indirect` still started and logged `gles_mode_selected:swiftshader`. Keep `swiftshader_indirect` as the zerotwo default. If the process exits immediately and the log says the GPU mode is unknown, relaunch once with `KURABU_EMULATOR_GPU=swiftshader`.
 
-Start the emulator, the API, and Metro with `setsid` and stdin from `/dev/null`. A bare `&` dies with SIGHUP when the launching shell exits. That killed both the API and the emulator on the first attempt of the live run. Record the pid of the `setsid` process. The API's listening pid is a child of `yarn`; `kill` on the recorded yarn pid is enough if it is still the parent.
+Start the emulator, the API, and Metro with `setsid` and stdin from `/dev/null`. A bare `&` dies with SIGHUP when the launching shell exits. That killed both the API and the emulator on the first attempt of the live run. Record the pid of the `setsid` process. The API's listening pid is a child of `pnpm`; `kill` on the recorded pnpm pid is enough if it is still the parent.
 
 ## Toolchain
 
-The repo pins Node 18 (`.nvmrc` and `.node-version` contain `18`; `engines.node` is `>=16.0.0 <19`). Expo 46 does not run on Node 19+. Java 17 must be on `PATH` for `@kurabu/api-sdk`, because `openapitools.json` pins openapi-generator `5.4.0`. Yarn is `3.2.4` (`packageManager`).
+The repo pins Node 18 (`.nvmrc` and `.node-version` contain `18`; `engines.node` is `>=16.0.0 <19`). Expo 46 does not run on Node 19+. Java 17 must be on `PATH` for `@kurabu/api-sdk`, because `openapitools.json` pins openapi-generator `5.4.0`. pnpm is `8.15.9` (`packageManager`). Corepack selects it. `.npmrc` sets `node-linker=hoisted`.
 
 This repo has no `mise.toml`. A login shell on zerotwo resolves `node` to Node 22 from `~/.local/bin/node`, and `java` is absent until mise activates it. Run every Node or Java command through mise, without a login shell:
 
 ```bash
 mise exec node@18 java@17 -- node -v    # v18.x
 mise exec node@18 java@17 -- java -version
-mise exec node@18 java@17 -- yarn --version   # 3.2.4
+mise exec node@18 java@17 -- corepack pnpm --version   # 8.15.9
 ```
 
 `mise exec node@18 java@17 -- bash -lc 'node -v'` is wrong: the login shell puts Node 22 back first. `JAVA_HOME` is set by `mise exec java@17` for that command only.
 
-`yarn doctor` (`scripts/doctor.ts`) is not this skill's doctor. It looks for an AVD named `kurabu` (the real name is `kurabu31`), expects Yarn 1.22, and checks a Windows turbo path.
+`pnpm run doctor` (`scripts/doctor.ts`) is not this skill's doctor. It looks for an AVD named `kurabu` (the real name is `kurabu31`) and checks that pnpm 8 and turbo are on the path.
 
 ## Launch
 
@@ -128,18 +128,18 @@ Generate `JWT_ENCRYPTION` and `PASSWORD_ENCR` into `api.env` only. Never print `
 
 ### 4. Install and build
 
-`@kurabu/app` has no `build` script. Root `yarn build` (`turbo run build`) compiles the workspaces that define one: `@kurabu/api`, `@kurabu/api-sdk`, `@kurabu/common`, `@kurabu/theme`, `@kurabu/logging`, `@kurabu/env-schema`. The SDK `prebuild` runs `openapi-generator-cli` and downloads generator `5.4.0` on first use, which needs Java 17 and a network. The phone bundle is Metro, not `yarn build`. PR #191 is the fresh-clone `yarn` / `yarn build` fix (merge `3264342`).
+`@kurabu/app` has no `build` script. Root `pnpm build` (`turbo run build`) compiles the workspaces that define one: `@kurabu/api`, `@kurabu/api-sdk`, `@kurabu/common`, `@kurabu/theme`, `@kurabu/logging`, `@kurabu/env-schema`. The SDK `prebuild` runs `openapi-generator-cli` and downloads generator `5.4.0` on first use, which needs Java 17 and a network. The phone bundle is Metro, not `pnpm build`. PR #191 is the fresh-clone install / build fix (merge `3264342`).
 
 ```bash
-mise exec node@18 java@17 -- yarn install
-mise exec node@18 java@17 -- yarn build
+mise exec node@18 java@17 -- pnpm install --frozen-lockfile
+mise exec node@18 java@17 -- pnpm build
 ```
 
 Run both from the repo root.
 
 ### 5. Start the API
 
-Do not use `yarn dev` in `apps/api`. That script is nodemon with `apps/api/util/nodemon.json`, whose `exec` is `set NODE_ENV=development && ts-node ...` (cmd.exe syntax). Do not use root `yarn dev` either: it also starts `@kurabu/app`'s `dev` script, `expo start --android`, which launches an emulator on its own.
+Do not use `pnpm dev` in `apps/api`. That script is nodemon with `apps/api/util/nodemon.json`, whose `exec` is `set NODE_ENV=development && ts-node ...` (cmd.exe syntax). Do not use root `pnpm dev` either: it also starts `@kurabu/app`'s `dev` script, `expo start --android`, which launches an emulator on its own.
 
 ```bash
 cd apps/api
@@ -147,13 +147,13 @@ set -a
 # shellcheck disable=SC1091
 . "$KURABU_VERIFY_RUN_DIR/api.env"
 set +a
-mise exec node@18 java@17 -- yarn build
-setsid nohup mise exec node@18 java@17 -- yarn start >> "$KURABU_VERIFY_RUN_DIR/api.log" 2>&1 < /dev/null &
+mise exec node@18 java@17 -- pnpm build
+setsid nohup mise exec node@18 java@17 -- pnpm start >> "$KURABU_VERIFY_RUN_DIR/api.log" 2>&1 < /dev/null &
 echo $! > "$KURABU_VERIFY_RUN_DIR/pids/api"
 cd "$REPO_ROOT"
 ```
 
-`yarn start` is `node` on `build/start.js` with `tsconfig-paths` and `ts-node/register`, with cwd `apps/api`. Ready in the log means all of these lines exist:
+`pnpm start` is `node` on `build/start.js` with `tsconfig-paths` and `ts-node/register`, with cwd `apps/api`. Ready in the log means all of these lines exist:
 
 - `Environment variables are valid`
 - `Databases initialized with db version`
@@ -255,7 +255,7 @@ setsid nohup mise exec node@18 -- npx expo start > "$KURABU_VERIFY_RUN_DIR/metro
 echo $! > "$KURABU_VERIFY_RUN_DIR/pids/metro"
 ```
 
-`npx expo start` is the Metro command. The package script `start:dev` is `expo start` and is the same intent. Do not use `yarn dev` or `yarn start` here: `dev` is `expo start --android`, and `start` is `expo start --dev-client`.
+`npx expo start` is the Metro command. The package script `start:dev` is `expo start` and is the same intent. Do not use `pnpm dev` or `pnpm start` here: `dev` is `expo start --android`, and `start` is `expo start --dev-client`.
 
 On Expo SDK 46 the ready line is `Waiting on http://localhost:19000`. It does not print an `exp://` URL. Reverse `19000` and `8081`, then open `exp://127.0.0.1:19000`:
 
@@ -298,7 +298,7 @@ KURABU_VERIFY_RUN_DIR="$KURABU_VERIFY_RUN_DIR" .cursor/skills/verify-kurabu/doct
 It exits 0 only when all of the following are true:
 
 - `mise exec node@18` prints `v18.*` and `mise exec java@17` prints version 17
-- `yarn --version` is `3.2.4`
+- `pnpm --version` is `8.x` (`8.15.9` from `packageManager`)
 - the API pid from this run is alive, `api.log` has the three ready lines, and `curl` of `/kurabu-verify-health` returns `Example server started on port: $KURABU_API_PORT`
 - `SequelizeMeta` has the three migration names
 - the recorded emulator serial is online, `sys.boot_completed` is `1`, and `pm path host.exp.exponent` succeeds
@@ -366,7 +366,7 @@ KURABU_VERIFY_RUN_DIR="$KURABU_VERIFY_RUN_DIR" .cursor/skills/verify-kurabu/clea
 The script:
 
 1. Kills the recorded `screenrecord` host pid, if any, and pulls a finished mp4 into `evidence/` when the device file is still there.
-2. Kills the recorded Metro pid and API pid, including their child processes. `yarn` and `npx` are not the process bound to the port; killing only the parent leaves Metro on 19000.
+2. Kills the recorded Metro pid and API pid, including their child processes. `pnpm` and `npx` are not the process bound to the port; killing only the parent leaves Metro on 19000.
 3. If `we-started-emulator` is `yes`, runs `adb -s "$SERIAL" emu kill`, then kills the recorded emulator pid if it is still alive.
 4. Runs `docker rm -f` on the container name stored in `postgres.container` and nothing else.
 5. Copies `config.json.orig` back onto `apps/app/config.json` when the backup exists.
@@ -399,7 +399,7 @@ Ran on zerotwo against this worktree. Evidence is in `$HOME/kurabu-evidence/2026
 
 Passed:
 
-- `yarn build` with Node 18 and Java 17, including the OpenAPI generator.
+- Root install and build with Node 18 and Java 17, including the OpenAPI generator.
 - Disposable Postgres 14.2, API on port 15000, health body `Example server started on port: 15000`, and the three `SequelizeMeta` names.
 - Headless `kurabu31` via `sg kvm` and `-gpu swiftshader_indirect`. Expo Go `host.exp.exponent` installed from the 2.26.3 APK.
 - Metro `Waiting on http://localhost:19000`, `adb reverse` of 15000, 8081, and 19000, and `exp://127.0.0.1:19000` opening the Login screen.

@@ -13,9 +13,9 @@
         {
             "label": "Kurabu: eject",
             "type": "shell",
-            "command": "yarn",
+            "command": "pnpm",
             "args": [
-                "workspace",
+                "--filter",
                 "@kurabu/app",
                 "run",
                 "eject"

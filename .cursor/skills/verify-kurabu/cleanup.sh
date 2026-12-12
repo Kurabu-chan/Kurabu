@@ -32,7 +32,7 @@ kill_pid_file() {
   [[ -f "$file" ]] || return 0
   pid="$(cat "$file" 2>/dev/null || true)"
   [[ -n "${pid:-}" ]] || return 0
-  # yarn/npx keep the real server as a child. Killing only the recorded pid
+  # pnpm/npx keep the real server as a child. Killing only the recorded pid
   # leaves Metro or the API bound to its port.
   kill_tree "$pid"
   local _

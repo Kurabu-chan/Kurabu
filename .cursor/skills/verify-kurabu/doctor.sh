@@ -19,11 +19,11 @@ else
   bad "mise exec java@17 did not report Java 17 (got ${java_line:-nothing})"
 fi
 
-yarn_ver="$(yarn --version 2>/dev/null || true)"
-if [[ "$yarn_ver" == "3.2.4" ]]; then
-  ok "yarn $yarn_ver"
+pnpm_ver="$(mise exec node@18 -- corepack pnpm --version 2>/dev/null || true)"
+if [[ "$pnpm_ver" == 8.* ]]; then
+  ok "pnpm $pnpm_ver"
 else
-  bad "yarn is ${yarn_ver:-missing}, expected 3.2.4"
+  bad "pnpm is ${pnpm_ver:-missing}, expected 8.x"
 fi
 
 CLIENT_ENV="${KURABU_MAL_CLIENT_ENV:-$HOME/.config/kurabu/mal-client.env}"

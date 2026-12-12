@@ -58,14 +58,14 @@ fi
 export KURABU_SEED_DIR="$SEED_DIR"
 export KURABU_REPO_ROOT="$ROOT"
 # Stay alive so flock on fd 9 is held until the loader exits.
-# Root yarn install (Node 18) provides ts-node. scripts/node_modules is optional.
+# Root pnpm install (Node 18) provides ts-node. scripts/node_modules is optional.
 ts_node=""
 if [[ -x "$ROOT/scripts/node_modules/.bin/ts-node" ]]; then
   ts_node="$ROOT/scripts/node_modules/.bin/ts-node"
 elif [[ -x "$ROOT/node_modules/.bin/ts-node" ]]; then
   ts_node="$ROOT/node_modules/.bin/ts-node"
 else
-  printf 'ts-node is missing. Run yarn install from the repo root with Node 18.\n' >&2
+  printf 'ts-node is missing. Run pnpm install from the repo root with Node 18.\n' >&2
   exit 1
 fi
 (

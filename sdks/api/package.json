@@ -5,11 +5,11 @@
     "types": "./build/index.d.ts",
     "license": "MIT",
     "scripts": {
-        "prebuild": "yarn shx rm -rf swagger lib build && yarn shx mkdir -p swagger && yarn shx cp -r ../../apps/api/swagger/* ./swagger && cd ../.. && openapi-generator-cli generate -i sdks/api/swagger/swagger.json -o sdks/api/lib -g typescript-fetch --strict-spec false",
-        "build": "yarn prebuild && tsc -p ./tsconfig.json"
+        "prebuild": "shx rm -rf swagger lib build && shx mkdir -p swagger && shx cp -r ../../apps/api/swagger/* ./swagger && cd ../.. && openapi-generator-cli generate -i sdks/api/swagger/swagger.json -o sdks/api/lib -g typescript-fetch --strict-spec false",
+        "build": "pnpm run prebuild && tsc -p ./tsconfig.json"
     },
     "devDependencies": {
-        "@kurabu/tsconfig": "*",
+        "@kurabu/tsconfig": "workspace:*",
         "@openapitools/openapi-generator-cli": "^2.4.26",
         "@types/node": "^17.0.21",
         "shx": "^0.3.4",

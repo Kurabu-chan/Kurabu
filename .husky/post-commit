@@ -3,10 +3,5 @@
 
 [ -n "$CI" ] && exit 0
 
-cd scripts
-if [ ! -d "node_modules" ]; then
-  yarn install
-fi
-
-yarn run update-versions-local
+pnpm --filter root-scripts run update-versions-local
 exit 0
