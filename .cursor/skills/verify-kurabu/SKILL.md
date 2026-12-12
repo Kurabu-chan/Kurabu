@@ -334,7 +334,7 @@ Feature recipes: [features/README.md](features/README.md).
 
 ## Evidence
 
-Write proof under `$KURABU_VERIFY_RUN_DIR/evidence/`. Cleanup must leave that directory in place. Every journey that opens an anime also screenshots the detail page and the screen after returning with the in-app header back button at the top right (see [features/README.md](features/README.md)); do not use the system BACK key for that return.
+Write proof under `$KURABU_VERIFY_RUN_DIR/evidence/`. Cleanup must leave that directory in place. Keep evidence in the local run evidence directory; do not commit it to the PR branch. Publish it for the pull request so it renders on GitHub, pinned to a commit on the pr-evidence branch when that publisher is available. Every journey that opens an anime also screenshots the detail page and the screen after returning with the in-app header back button at the top right (see [features/README.md](features/README.md)); do not use the system BACK key for that return.
 
 For each driven feature, capture the action and the resulting state:
 
