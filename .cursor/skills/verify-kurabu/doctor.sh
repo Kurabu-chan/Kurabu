@@ -26,6 +26,18 @@ else
   bad "yarn is ${yarn_ver:-missing}, expected 3.2.4"
 fi
 
+CLIENT_ENV="${KURABU_MAL_CLIENT_ENV:-$HOME/.config/kurabu/mal-client.env}"
+if [[ -f "$CLIENT_ENV" ]]; then
+  mode="$(stat -c '%a' "$CLIENT_ENV" 2>/dev/null || stat -f '%OLp' "$CLIENT_ENV")"
+  if [[ "$mode" == "600" ]]; then
+    ok "MAL client env file exists and is mode 600"
+  else
+    bad "MAL client env file mode is $mode, expected 600"
+  fi
+else
+  bad "MAL client env file is missing ($CLIENT_ENV)"
+fi
+
 RUN_DIR="${KURABU_VERIFY_RUN_DIR:-}"
 if [[ -z "$RUN_DIR" || ! -d "$RUN_DIR" ]]; then
   bad "KURABU_VERIFY_RUN_DIR is unset or not a directory"

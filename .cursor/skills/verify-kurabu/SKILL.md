@@ -24,6 +24,7 @@ These defaults are the zerotwo checkout (user `rafaeltab`, SDK under that home d
 | `KURABU_API_PORT` | `15000` | API listen port. `apps/api/src/start.ts` defaults to 15000. |
 | `KURABU_PG_PORT` | `54329` | Host port for this run's disposable Postgres. Do not use 5432; it may belong to another database. |
 | `KURABU_VERIFY_RUN_DIR` | `/tmp/kurabu-verify-$RUN_ID` | PID files, logs, secrets, and evidence. Never inside the repo. |
+| `KURABU_MAL_CLIENT_ENV` | `$HOME/.config/kurabu/mal-client.env` | Zerotwo only. Mode `600`. Two lines, `CLIENT_ID` and `CLIENT_SECRET`. These are the production MAL app credentials. Source this file only into the local API process. Never copy it into `api.env`, evidence, logs, commits, or chat, and never print it. Do not change the MAL app's settings or redirect URIs. |
 | `KURABU_MAL_PASSWORD_FILE` | `$HOME/.config/kurabu/mal-test-password` | Zerotwo only. Mode `600`, no trailing newline. The MyAnimeList password for username `ZeroTwoRafaeltab`. Read it into `adb shell input text` on the real MAL sign-in page. Never print, log, or commit it. Do not type it into Chrome's HTTP authentication dialog. |
 | `KURABU_SEED_SNAPSHOT` | `$HOME/.config/kurabu/seed/users-tokens.sql` | Data-only `pg_dump` of `"Users"`, `"Tokens"`, and `"SequelizeMeta"`. Directory mode `700`, file mode `600`. Kurabu login for that row is `$HOME/.config/kurabu/seed/register-creds` (`email=` and `password=` lines). |
 
@@ -97,11 +98,9 @@ Ready when `docker exec "kurabu-verify-pg-$RUN_ID" pg_isready -U kurabu` exits 0
 
 `MIGRATION_LOCATION` and `PASSWORD_ENCR` are checked at startup and are not read anywhere else. `SQL_SSL` must be `false` for this local Postgres; the default turns SSL on and the connection fails. `LOCALMODE=1` makes the MAL redirect URI `http://localhost:15000/authed` (`ReAuthUserCommandHandler`).
 
-Write `$KURABU_VERIFY_RUN_DIR/api.env` (mode `0600`) with:
+Write `$KURABU_VERIFY_RUN_DIR/api.env` (mode `0600`) with everything except the MAL client. Do not put `CLIENT_ID` or `CLIENT_SECRET` in that file:
 
 ```bash
-CLIENT_ID=<MAL client id, or the literal local-verify-client when not linking MAL>
-CLIENT_SECRET=<MAL client secret, or the literal local-verify-secret when not linking MAL>
 DATABASE_URL=postgres://kurabu:kurabu@127.0.0.1:${KURABU_PG_PORT}/kurabu
 EMAIL_DOMAIN=kurabu.moe
 JWT_ENCRYPTION=<openssl rand -hex 32>
@@ -113,9 +112,18 @@ SENDGRID_API_KEY=local-verify-not-a-real-sendgrid-key
 SQL_SSL=false
 ```
 
-A real MAL link or token refresh needs the operator's MAL `CLIENT_ID` and `CLIENT_SECRET` from their secret store. Those values are not in this repo. If they are unset, boot still works for the login screen, and any MAL link step is an unmet precondition. A dummy `SENDGRID_API_KEY` only satisfies `MailServiceProvider`'s constructor. It does not send mail. See Known limitations.
+Load the production MAL credentials only in the API process, and do not use `set -x`:
 
-Generate `JWT_ENCRYPTION` and `PASSWORD_ENCR` into `api.env` only. Never print `api.env`, the MAL client secret, a vault password, or a JWT.
+```bash
+set -a
+. "$KURABU_VERIFY_RUN_DIR/api.env"
+. "$KURABU_MAL_CLIENT_ENV"
+set +a
+```
+
+If `$KURABU_MAL_CLIENT_ENV` is missing, the login screen can still boot, and any MAL link step is an unmet precondition. A dummy `SENDGRID_API_KEY` only satisfies `MailServiceProvider`'s constructor. See Known limitations.
+
+Generate `JWT_ENCRYPTION` and `PASSWORD_ENCR` into `api.env` only. Never print `api.env`, `$KURABU_MAL_CLIENT_ENV`, the MAL password, or a JWT. The MAL authorize URL contains the client id. Do not screenshot, screen-record, or save a UI dump while Chrome is showing that page. Do not print the authorize URL. If a dump is required to find a tap target, write it under `/tmp`, keep only the bounds, and delete the file. Scrub API and Metro logs before they are copied anywhere.
 
 ### 4. Install and build
 
@@ -268,9 +276,9 @@ There is still no `scripts/seed-user`. Do not invent a loader. The snapshot that
 
 The MyAnimeList username is `ZeroTwoRafaeltab`. On zerotwo the password file is `$KURABU_MAL_PASSWORD_FILE` (`$HOME/.config/kurabu/mal-test-password`). Type the username, not the account email (MAL fails silently on the email). Type the password with `adb -s "$SERIAL" shell input text "$(cat "$KURABU_MAL_PASSWORD_FILE")"` only on the real MAL sign-in form. If the file contains characters `adb shell input text` mangles (`space`, `&`, quotes, `%`, `<`, `>`, `|`, `;`, `(`, `)`, `$`, backslash), escape them in a pipeline and judge success by the page changing. Never `set -x` around that command, and never write the password into the repo, the evidence notes, or Metro/API logs.
 
-The snapshot from the live run does not contain MAL access or refresh tokens. Email verification completed and the API opened `https://myanimelist.net/v1/oauth2/authorize`, but the only `CLIENT_ID` / `CLIENT_SECRET` on this machine are Pulumi Cloud ciphertext in `infrastructure/Pulumi.localstack.yaml` and `infrastructure/Pulumi.oraclestack.yaml` (lines whose values start with `secure:` and the blob prefix `AAAB`). There is no `pulumi` CLI and no `PULUMI_CONFIG_PASSPHRASE` here, so those values cannot be decrypted. With `CLIENT_ID=local-verify-client` Chrome showed an HTTP 401 dialog (`https://myanimelist.net requires a username and password`), which is not the MAL OAuth form. Do not type the MAL password into that dialog. `"Tokens".token` and `"Tokens".refreshtoken` stay null until a real client id gets through `/authed`. `"Tokens".verifier` and `"Tokens".redirect` are set after the app submits the email code.
+A linked run sources `$KURABU_MAL_CLIENT_ENV` into the API only. `LOCALMODE=1` sends redirect URI `http://localhost:15000/authed`. `adb reverse tcp:15000 tcp:15000` makes that URI on the emulator reach this API. Do not change the MAL application's redirect settings. If MAL rejects that redirect, stop, quote MAL's message and this redirect URI, and leave the stack running. Do not capture the authorize page: no screenshot, no screen recording, and no saved hierarchy while Chrome is in front, because the address bar contains the client id.
 
-Home, search, list, and ranking stay unmet until a snapshot with a MAL access token is restored and the Kurabu login succeeds. Report that. Do not call them passed because the Login screen rendered.
+After consent, `"Tokens".token` and `"Tokens".refreshtoken` are non-null, and `"Tokens".verifier` and `"Tokens".redirect` are cleared. Confirm that with `IS NOT NULL` only. The app then reaches `Loggedin` and the drawer. Home shows `Currently Airing`. Search for `Cowboy Bebop` shows `Search results for: Cowboy Bebop`. Ranking shows `Top Overall Rankings`. The list screen shows `+status: watching` and then the user's rows. Chrome's accessibility tree often hides the MAL form; the password is still entered with `adb shell input text "$(cat "$KURABU_MAL_PASSWORD_FILE")"` after the password field has focus. Do not press BACK on that page; it leaves Chrome.
 
 One seeded MAL account cannot safely back two verification runs at once. MAL rotates the refresh token. Two worktrees that copy the same `"Tokens".refreshtoken` will invalidate each other on the next refresh. This skill does not build seeding tooling. Options, none of them implemented:
 
@@ -386,7 +394,7 @@ Password rules on the register form, from the help tooltip and `passReg` in the 
 
 Dev Metro opens a LogBox when `ErrorManager` calls `console.warn`. That overlay covers the form. Its `Dismiss` node can report bounds `[0,0][0,0]`. Dismiss it, or `am force-stop host.exp.exponent` and open the `exp://` URL again, before the next tap. Type one field, press BACK (`keyevent 4`) so the keyboard is not covering the next field, and check the uiautomator text before tapping the button. An immediate Login tap submits empty fields and raises `MissingFormParameterError`.
 
-MAL OAuth cannot finish until a real `CLIENT_ID` and `CLIENT_SECRET` are available outside the repo. See the seed section.
+MAL linking uses `$KURABU_MAL_CLIENT_ENV` and does not finish if that file is absent. Do not change the MAL app. The authorize page must not be captured. See the seed section.
 
 ## What the live run proved
 
@@ -404,8 +412,7 @@ Passed:
 Failed or not reached:
 
 - `login-seed`, home, search, list, and ranking. No MAL access token.
-- MAL sign-in. Chrome showed an HTTP 401 dialog for `myanimelist.net`, not the OAuth form, because `CLIENT_ID` was the local placeholder.
-- The MAL password file was not typed. It must only be typed into the real MAL form.
+- A later run with `$KURABU_MAL_CLIENT_ENV` loaded only into the API process completed MAL consent. `"Tokens".token` and `"Tokens".refreshtoken` were non-null. Home, search, list, and ranking rendered. The authorize page was not captured.
 
 `start.ts` logs `env port is 15000` whenever the parsed port is 15000, including when `PORT` is set to that value. That warning is not a failed boot.
 
