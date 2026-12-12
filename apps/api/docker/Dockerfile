@@ -1,46 +1,39 @@
 ARG ARCH=
 
-# Create a base section that later steps will use
+# Create a base section that later steps will use.
+# Node stays on 16.18. The package manager is pnpm 8, which still runs there.
 FROM ${ARCH}node:16.18-alpine AS base
 
-ENV YARN_VERSION 3.2.4
-RUN yarn policies set-version $YARN_VERSION
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@8.15.9 --activate
 
-RUN apk add git
+RUN apk add --no-cache git
 RUN apk update
 
 WORKDIR /app
 
-# Create a layer for pruning the monorepo
+# Prune the monorepo down to @kurabu/api and the packages it builds.
+# turbo 1.5.5 cannot parse pnpm lockfileVersion 6.0, so this image uses
+# turbo 1.13.4, which writes out/json and out/full for pnpm.
 FROM base AS pruner
 
-# Copy the entire monorepo to the container
-# An alternative would be copying only the desired app, and depended upon packages from the get go and not running turbo prune.
-# This would be faster, but is less modular and requires editing the Dockerfile for each app.
-# Simply personal preference here.
 COPY . .
-RUN yarn dlx turbo@1.5.5 prune --scope=@kurabu/api --docker
+RUN pnpm dlx turbo@1.13.4 prune --scope=@kurabu/api --docker
 
-# Create a layer for installing modules
+# Install modules for the pruned workspace.
 FROM base AS installer
 
-# Add lockfile and package.json's of isolated subworkspace
 COPY --from=pruner /app/out/json/ .
-COPY --from=pruner /app/out/yarn.lock ./yarn.lock
 
-RUN yarn install 
+RUN pnpm install --frozen-lockfile
 
-# Combine the layers into a fucntioning app.
+# Combine the layers into a functioning app.
 FROM base AS builder
 
-# Copy modules
 COPY --from=installer /app/ .
-# Copy pruned monorepo
 COPY --from=pruner /app/out/full/ .
-# Copy the gitignore
 COPY .gitignore .gitignore
 
-# Build api
-RUN yarn turbo run build --scope=@kurabu/api --include-dependencies --no-deps --no-daemon
+RUN pnpm exec turbo run build --scope=@kurabu/api --include-dependencies --no-deps --no-daemon
 
-ENTRYPOINT [ "yarn", "turbo", "run", "start", "--scope=@kurabu/api", "--no-daemon" ]
+ENTRYPOINT [ "pnpm", "exec", "turbo", "run", "start", "--scope=@kurabu/api", "--no-daemon" ]

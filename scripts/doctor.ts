@@ -21,24 +21,24 @@ if (!emulatorInPath) {
     })
 }
 
-// check if yarn is installed on the correct version
-const yarnInPath = inPath("yarn")
+// check if pnpm is installed on the correct version
+const pnpmInPath = inPath("pnpm")
 
-if (!yarnInPath) {
-    console.error("❌ Yarn is not installed")
+if (!pnpmInPath) {
+    console.error("❌ pnpm is not installed")
 }
 else {
-    console.log(green("✅ Yarn is installed"))
-    execute("yarn --version", (data) => {
-        if (data.includes("1.22."))
-            console.log(green("✅ Yarn is installed on the correct version"))
+    console.log(green("✅ pnpm is installed"))
+    execute("pnpm --version", (data) => {
+        if (data.startsWith("8."))
+            console.log(green("✅ pnpm is installed on the correct version"))
         else
-            console.error("❌ Yarn is installed on the wrong version")
+            console.error("❌ pnpm is installed on the wrong version")
     })
 
     // Check if turbo binary is available
-    execute("cd .. && yarn bin turbo", (data) => {
-        if (data.includes("node_modules\\.bin\\turbo"))
+    execute("cd .. && pnpm exec turbo --version", (data) => {
+        if (data.includes("1."))
             console.log(green("✅ Turbo is installed"))
         else
             console.error("❌ Turbo is not installed")
