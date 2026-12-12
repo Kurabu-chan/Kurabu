@@ -21,7 +21,8 @@ Preconditions:
 - `login-seed` has reached `Loggedin`. Ranking calls the API with the user token. If the seed snapshot is unset, stop.
 
 - **Anime ranking.** Open the drawer and tap `Ranking`. The heading is `Top Overall Rankings`, the `Anime` tab is showing, and at least one title row is visible. Screenshot `evidence/ranking-anime.png`.
-- **Open the first row.** Tap the first title. The details headline matches the row text you tapped. Metro logs `Showing details for:`. Screenshot `evidence/ranking-detail.png`. Go back with the header arrow.
+- **Open the first row.** Tap the first title. The details headline matches the row text you tapped. Metro logs `Showing details for:`. Screenshot `evidence/ranking-detail.png`.
+- **Back from detail.** Tap the back button at the top right of the detail page header (left-arrow icon `arrow-alt-circle-left`, placed in `headerRight`). Do not use Android's system BACK key or gesture. The app returns to the previous screen (`Top Overall Rankings`). Confirm that screen is shown in a fresh uiautomator dump. Screenshot `evidence/ranking-detail.png` (if not already taken) and `evidence/ranking-detail-back.png`.
 - **Manga ranking.** Tap `Manga`. The heading is still `Top Overall Rankings` and at least one row is visible. Screenshot `evidence/ranking-manga.png`.
 
 ## Gotchas
