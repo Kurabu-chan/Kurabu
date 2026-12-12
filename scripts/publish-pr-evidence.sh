@@ -8,7 +8,8 @@
 # PNGs are scaled to at most 720px wide. Each mp4 becomes a GIF (10 fps,
 # 480px wide) and a smaller mp4. UI dumps (*.xml) and NOTES.txt are scanned
 # and then left out. The current checkout is not switched. Push is
-# fast-forward only.
+# fast-forward only. Credentials come from GH_TOKEN or from mise at the
+# repo root; the temporary worktree does not need its own token.
 
 set -euo pipefail
 set +x
@@ -145,9 +146,13 @@ bytes() {
 
 stage=$(mktemp -d -t kurabu-evidence-stage.XXXXXX)
 wt=""
+askpass=""
 
 cleanup() {
   rm -rf "$stage"
+  if [[ -n "$askpass" ]]; then
+    rm -f "$askpass"
+  fi
   if [[ -n "$wt" ]]; then
     git worktree remove --force "$wt" >/dev/null 2>&1 || true
   fi
@@ -265,25 +270,57 @@ if [[ $(git rev-parse HEAD) != "$parent_head" || $(git rev-parse --abbrev-ref HE
   exit 1
 fi
 
+# The temporary worktree has no mise.local.toml, so a push started there
+# cannot see the repo-root token. Load it here, without printing it, and
+# push the ref from this checkout.
+if [[ -z "${GH_TOKEN:-}" ]]; then
+  if ! command -v mise >/dev/null 2>&1; then
+    echo "GH_TOKEN is unset and mise is not available" >&2
+    exit 1
+  fi
+  GH_TOKEN=$(mise exec -- bash -c 'printf %s "${GH_TOKEN:-}"')
+  if [[ -z "$GH_TOKEN" ]]; then
+    echo "GH_TOKEN is unset and mise did not provide one from the repo root" >&2
+    exit 1
+  fi
+  export GH_TOKEN
+fi
+
+askpass=$(mktemp)
+cat >"$askpass" <<'EOF'
+#!/bin/sh
+case "$1" in
+  *[Uu]sername*) printf '%s\n' x-access-token ;;
+  *) printf '%s\n' "${GH_TOKEN:-}" ;;
+esac
+EOF
+chmod 700 "$askpass"
+
 login=$(gh api user --jq .login)
+if [[ -z "$login" ]]; then
+  echo "could not resolve the GitHub user for the push" >&2
+  exit 1
+fi
 echo "pushing pr-evidence as ${login}" >&2
 # Never force-push. When the remote branch exists, require it to be an
 # ancestor of this commit so the update is a fast-forward.
 if git ls-remote --exit-code --heads origin pr-evidence >/dev/null 2>&1; then
   git fetch --quiet origin pr-evidence
-  if ! git -C "$wt" merge-base --is-ancestor origin/pr-evidence HEAD; then
+  if ! git merge-base --is-ancestor origin/pr-evidence refs/heads/pr-evidence; then
     echo "refusing to push: not a fast-forward of origin/pr-evidence" >&2
     exit 1
   fi
 fi
-# Use gh's credential helper for this push only. An empty helper first clears
-# helpers inherited from the environment so a stored GitHub username cannot
-# turn the push into a password prompt. This does not change git config.
-git -C "$wt" \
+# Command-line credential config only. An empty helper clears inherited
+# helpers so a stored GitHub username cannot turn the push into a password
+# prompt. GIT_ASKPASS reads GH_TOKEN from the environment and is not written
+# into the askpass file. This does not change git config.
+GIT_ASKPASS=$askpass \
+  git \
   -c credential.helper= \
   -c 'credential.helper=!gh auth git-credential' \
   -c credential.https://github.com.username=x-access-token \
-  push origin HEAD:pr-evidence >&2
+  push origin refs/heads/pr-evidence:refs/heads/pr-evidence >&2
 
 sha=$(git -C "$wt" rev-parse HEAD)
 echo "pr-evidence ${sha}" >&2
