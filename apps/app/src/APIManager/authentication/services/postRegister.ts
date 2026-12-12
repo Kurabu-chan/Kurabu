@@ -12,8 +12,6 @@ import { MissingFormParameterError } from "#errors/MissingFormParameterError";
 export const postRegister = async (context: AuthMachineContext, event: AuthMachineEvents[keyof AuthMachineEvents]) => {
 	const allowedEvents = ["Submit register form"] as const
 
-	console.info(event);
-		
 	if (!isEventAllowed<AuthMachineEvents, typeof allowedEvents[number]>(event, allowedEvents))
 		ErrorManager._throw(new UnexpectedMachineExecutionError(event.type, "postRegister"));
 
