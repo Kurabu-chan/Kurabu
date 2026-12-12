@@ -8,7 +8,7 @@ This directory is the maintained source for verifying Kurabu's user-facing behav
 - `apps/app/config.json` points at `http://127.0.0.1:$KURABU_API_PORT` for this run only, and `adb reverse` is in place for that port. Restore the committed production URL in cleanup.
 - `.cursor/skills/verify-kurabu/doctor.sh` exits 0 before any recipe below.
 - Never drive an emulator, API, or database this run did not start. If an `emulator-*` device is already online, do not boot `kurabu31`.
-- Login, list, and any MAL-backed list need the seed snapshot. That snapshot tooling is not implemented. Empty `KURABU_SEED_SNAPSHOT` is an unmet precondition, not a skip that still counts as verified.
+- Login, list, and any MAL-backed list need the seed snapshot. Load it with `scripts/seed-local-user.sh` ([seed.md](../seed.md)). A missing seed directory is an unmet precondition for that fast path, not a skip that still counts as verified. Registration plus the MAL login remains the path when the directory is missing.
 
 ## Driving conventions
 
