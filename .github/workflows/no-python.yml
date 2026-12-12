@@ -1,0 +1,27 @@
+name: No Python
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  no-python:
+    name: no-python
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Fail if a Python file is tracked
+        run: |
+          files="$(git ls-files '*.py')"
+          if [ -n "$files" ]; then
+            echo "Tracked Python files:"
+            printf '%s\n' "$files"
+            exit 1
+          fi
+          echo "No tracked Python files."
