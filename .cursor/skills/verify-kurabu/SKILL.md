@@ -361,7 +361,7 @@ KURABU_VERIFY_RUN_DIR="$KURABU_VERIFY_RUN_DIR" .cursor/skills/verify-kurabu/clea
 The script:
 
 1. Kills the recorded `screenrecord` host pid, if any, and pulls a finished mp4 into `evidence/` when the device file is still there.
-2. Kills the recorded Metro pid and API pid.
+2. Kills the recorded Metro pid and API pid, including their child processes. `yarn` and `npx` are not the process bound to the port; killing only the parent leaves Metro on 19000.
 3. If `we-started-emulator` is `yes`, runs `adb -s "$SERIAL" emu kill`, then kills the recorded emulator pid if it is still alive.
 4. Runs `docker rm -f` on the container name stored in `postgres.container` and nothing else.
 5. Copies `config.json.orig` back onto `apps/app/config.json` when the backup exists.

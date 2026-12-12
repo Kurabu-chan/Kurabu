@@ -15,21 +15,32 @@ ADB="${ANDROID_SDK_ROOT}/platform-tools/adb"
 EVIDENCE="$RUN_DIR/evidence"
 mkdir -p "$EVIDENCE"
 
+kill_tree() {
+  local pid="$1"
+  local child
+  for child in $(ps -o pid= --ppid "$pid" 2>/dev/null); do
+    kill_tree "$child"
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+  fi
+}
+
 kill_pid_file() {
   local file="$1"
   local pid
   [[ -f "$file" ]] || return 0
   pid="$(cat "$file" 2>/dev/null || true)"
   [[ -n "${pid:-}" ]] || return 0
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" 2>/dev/null || true
-    local _
-    for _ in 1 2 3 4 5; do
-      kill -0 "$pid" 2>/dev/null || return 0
-      sleep 1
-    done
-    kill -9 "$pid" 2>/dev/null || true
-  fi
+  # yarn/npx keep the real server as a child. Killing only the recorded pid
+  # leaves Metro or the API bound to its port.
+  kill_tree "$pid"
+  local _
+  for _ in 1 2 3 4 5; do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 1
+  done
+  kill -9 "$pid" 2>/dev/null || true
 }
 
 # Stop a recording we started, then keep the file under evidence/.
