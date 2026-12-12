@@ -24,12 +24,16 @@ These defaults are the zerotwo checkout (user `rafaeltab`, SDK under that home d
 | `KURABU_API_PORT` | `15000` | API listen port. `apps/api/src/start.ts` defaults to 15000. |
 | `KURABU_PG_PORT` | `54329` | Host port for this run's disposable Postgres. Do not use 5432; it may belong to another database. |
 | `KURABU_VERIFY_RUN_DIR` | `/tmp/kurabu-verify-$RUN_ID` | PID files, logs, secrets, and evidence. Never inside the repo. |
+| `KURABU_MAL_PASSWORD_FILE` | `$HOME/.config/kurabu/mal-test-password` | Zerotwo only. Mode `600`, no trailing newline. The MyAnimeList password for username `ZeroTwoRafaeltab`. Read it into `adb shell input text` on the real MAL sign-in page. Never print, log, or commit it. Do not type it into Chrome's HTTP authentication dialog. |
+| `KURABU_SEED_SNAPSHOT` | `$HOME/.config/kurabu/seed/users-tokens.sql` | Data-only `pg_dump` of `"Users"`, `"Tokens"`, and `"SequelizeMeta"`. Directory mode `700`, file mode `600`. Kurabu login for that row is `$HOME/.config/kurabu/seed/register-creds` (`email=` and `password=` lines). |
 
 `RUN_ID` is the epoch seconds from `date +%s`. One run, one directory.
 
 Two verification runs cannot share `kurabu31`. If `adb devices` already lists an `emulator-*` serial, stop. Do not boot a second emulator and do not kill the one you did not start.
 
-The installed emulator accepts `-no-window`, `-gpu <mode>`, `-no-audio`, and `-no-boot-anim` (`emulator -help`). `emulator -help-gpu` on this SDK names the software renderer `swiftshader` and does not list `swiftshader_indirect`. Keep `swiftshader_indirect` as the zerotwo default. If the process exits immediately and the log says the GPU mode is unknown, relaunch once with `KURABU_EMULATOR_GPU=swiftshader` and record which value actually booted.
+The installed emulator accepts `-no-window`, `-gpu <mode>`, `-no-audio`, and `-no-boot-anim` (`emulator -help`). `emulator -help-gpu` names the software renderer `swiftshader` and does not list `swiftshader_indirect`. A live boot with `-gpu swiftshader_indirect` still started and logged `gles_mode_selected:swiftshader`. Keep `swiftshader_indirect` as the zerotwo default. If the process exits immediately and the log says the GPU mode is unknown, relaunch once with `KURABU_EMULATOR_GPU=swiftshader`.
+
+Start the emulator, the API, and Metro with `setsid` and stdin from `/dev/null`. A bare `&` dies with SIGHUP when the launching shell exits. That killed both the API and the emulator on the first attempt of the live run. Record the pid of the `setsid` process. The API's listening pid is a child of `yarn`; `kill` on the recorded yarn pid is enough if it is still the parent.
 
 ## Toolchain
 
@@ -135,7 +139,7 @@ set -a
 . "$KURABU_VERIFY_RUN_DIR/api.env"
 set +a
 mise exec node@18 java@17 -- yarn build
-mise exec node@18 java@17 -- yarn start > "$KURABU_VERIFY_RUN_DIR/api.log" 2>&1 &
+setsid nohup mise exec node@18 java@17 -- yarn start >> "$KURABU_VERIFY_RUN_DIR/api.log" 2>&1 < /dev/null &
 echo $! > "$KURABU_VERIFY_RUN_DIR/pids/api"
 cd "$REPO_ROOT"
 ```
@@ -207,13 +211,13 @@ adb -s "$SERIAL" reverse "tcp:${KURABU_API_PORT}" "tcp:${KURABU_API_PORT}"
 ```bash
 EMU_BIN="$ANDROID_SDK_ROOT/emulator/emulator"
 if id -nG | tr ' ' '\n' | grep -qx kvm; then
-  "$EMU_BIN" -avd "$KURABU_AVD" -no-window -gpu "$KURABU_EMULATOR_GPU" \
+  setsid "$EMU_BIN" -avd "$KURABU_AVD" -no-window -gpu "$KURABU_EMULATOR_GPU" \
     -no-audio -no-boot-anim -no-snapshot-save \
-    > "$KURABU_VERIFY_RUN_DIR/emulator.log" 2>&1 &
+    > "$KURABU_VERIFY_RUN_DIR/emulator.log" 2>&1 < /dev/null &
   echo $! > "$KURABU_VERIFY_RUN_DIR/pids/emulator"
 else
-  sg kvm -c "exec $(printf '%q' "$EMU_BIN") -avd $(printf '%q' "$KURABU_AVD") -no-window -gpu $(printf '%q' "$KURABU_EMULATOR_GPU") -no-audio -no-boot-anim -no-snapshot-save" \
-    > "$KURABU_VERIFY_RUN_DIR/emulator.log" 2>&1 &
+  setsid sg kvm -c "exec $(printf '%q' "$EMU_BIN") -avd $(printf '%q' "$KURABU_AVD") -no-window -gpu $(printf '%q' "$KURABU_EMULATOR_GPU") -no-audio -no-boot-anim -no-snapshot-save" \
+    > "$KURABU_VERIFY_RUN_DIR/emulator.log" 2>&1 < /dev/null &
   echo $! > "$KURABU_VERIFY_RUN_DIR/pids/emulator"
 fi
 printf '%s\n' yes > "$KURABU_VERIFY_RUN_DIR/we-started-emulator"
@@ -238,46 +242,46 @@ From `apps/app`, with Node 18:
 
 ```bash
 cd apps/app
-mise exec node@18 -- npx expo start > "$KURABU_VERIFY_RUN_DIR/metro.log" 2>&1 &
+setsid nohup mise exec node@18 -- npx expo start > "$KURABU_VERIFY_RUN_DIR/metro.log" 2>&1 < /dev/null &
 echo $! > "$KURABU_VERIFY_RUN_DIR/pids/metro"
 ```
 
 `npx expo start` is the Metro command. The package script `start:dev` is `expo start` and is the same intent. Do not use `yarn dev` or `yarn start` here: `dev` is `expo start --android`, and `start` is `expo start --dev-client`.
 
-This skill was not executed against a live Metro, so do not assume a port. Ready means `metro.log` has printed an `exp://` URL. Reverse that port as well as 8081 (Metro's usual bundler port):
+On Expo SDK 46 the ready line is `Waiting on http://localhost:19000`. It does not print an `exp://` URL. Reverse `19000` and `8081`, then open `exp://127.0.0.1:19000`:
 
 ```bash
 adb -s "$SERIAL" reverse tcp:8081 tcp:8081
-adb -s "$SERIAL" reverse "tcp:${EXPO_PORT}" "tcp:${EXPO_PORT}"
+adb -s "$SERIAL" reverse tcp:19000 tcp:19000
+adb -s "$SERIAL" shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:19000"
 ```
 
-Rewrite the printed URL's host to `127.0.0.1` and open it in Expo Go:
-
-```bash
-adb -s "$SERIAL" shell am start -a android.intent.action.VIEW -d "$EXP_URL"
-```
+A live open of that URL reached the Login screen (`Email`, `Password`, `Login`, `Sign up`). Expo also prints that some packages are a patch version off (`expo-linking`, `expo-updates`, `react-native`, `react-native-reanimated`). The bundle still completed. Do not upgrade those packages as part of verification.
 
 The app is usable when the UI shows the Login screen (placeholders `Email` and `Password`, buttons `Login` and `Sign up`) or, if a token is already in Expo secure store, the drawer header `Kurabu`. A splash with only the auth background is `PreLogin` (`AuthStack` initial route). It should leave that route by itself. If it is still there after the bundle loads, the run is not ready.
 
 ### Seed user
 
-Most checks after login are meant to use a copied seed, not a new account. The tooling does not exist yet. Do not invent a script name and do not treat these placeholders as commands.
+There is still no `scripts/seed-user`. Do not invent a loader. The snapshot that exists is a data-only dump, not a tool.
 
-Planned flow:
+`KURABU_SEED_SNAPSHOT` defaults to `$HOME/.config/kurabu/seed/users-tokens.sql` (mode `600`, directory mode `700`). It is `pg_dump --data-only` of `"Users"`, `"Tokens"`, and `"SequelizeMeta"`. The Kurabu email and password for that row are in `$HOME/.config/kurabu/seed/register-creds`, not in the repo and not in the MAL password file. The Login screen wants those Kurabu credentials. The Login help text says not to use MyAnimeList credentials there.
 
-1. Once, a person logs into MyAnimeList with the agents' test account and finishes Kurabu's MAL link. The MAL username is `ZeroTwoRafaeltab`. The password is the vault item `MyAnimeList (Zero Two test account)`. The repo must not contain that password, the account's email address, or any mailbox credential. Fill the MAL page from the vault at runtime.
-2. That session's database rows and the Kurabu login credentials are stored as a snapshot outside the repo. Copy the snapshot into each worktree's disposable database. The app login is the Kurabu email and password from that snapshot, typed into the Login screen. It is not the MAL username and not the vault password. The Login help text says not to use MyAnimeList credentials on that form.
-3. Later runs restore the snapshot into the disposable Postgres (the `Users` and `Tokens` tables from `00000001-create_user.js`, plus `SequelizeMeta`) and log in with the snapshot's Kurabu email and password. Expo secure store keys are `token` and `registerToken` (`Authentication.ClearStorage`). A fresh emulator does not have them, so logging in through the Login screen is required even when the database was restored.
+The MyAnimeList username is `ZeroTwoRafaeltab`. On zerotwo the password file is `$KURABU_MAL_PASSWORD_FILE` (`$HOME/.config/kurabu/mal-test-password`). Type the username, not the account email (MAL fails silently on the email). Type the password with `adb -s "$SERIAL" shell input text "$(cat "$KURABU_MAL_PASSWORD_FILE")"` only on the real MAL sign-in form. If the file contains characters `adb shell input text` mangles (`space`, `&`, quotes, `%`, `<`, `>`, `|`, `;`, `(`, `)`, `$`, backslash), escape them in a pipeline and judge success by the page changing. Never `set -x` around that command, and never write the password into the repo, the evidence notes, or Metro/API logs.
 
-Placeholders, all unset:
+The snapshot from the live run does not contain MAL access or refresh tokens. Email verification completed and the API opened `https://myanimelist.net/v1/oauth2/authorize`, but the only `CLIENT_ID` / `CLIENT_SECRET` on this machine are Pulumi Cloud ciphertext in `infrastructure/Pulumi.localstack.yaml` and `infrastructure/Pulumi.oraclestack.yaml` (lines whose values start with `secure:` and the blob prefix `AAAB`). There is no `pulumi` CLI and no `PULUMI_CONFIG_PASSPHRASE` here, so those values cannot be decrypted. With `CLIENT_ID=local-verify-client` Chrome showed an HTTP 401 dialog (`https://myanimelist.net requires a username and password`), which is not the MAL OAuth form. Do not type the MAL password into that dialog. `"Tokens".token` and `"Tokens".refreshtoken` stay null until a real client id gets through `/authed`. `"Tokens".verifier` and `"Tokens".redirect` are set after the app submits the email code.
 
-- `KURABU_SEED_SNAPSHOT` — path of the snapshot bundle. Not created.
-- `KURABU_SEED_EMAIL` — Kurabu login email from that bundle. Not in the repo.
-- `KURABU_SEED_PASSWORD` — Kurabu login password from that bundle. Not the MAL vault item. Not in the repo.
+Home, search, list, and ranking stay unmet until a snapshot with a MAL access token is restored and the Kurabu login succeeds. Report that. Do not call them passed because the Login screen rendered.
 
-There is no `scripts/seed-user`, no snapshot format, and no vault client in this repo. When a mapped journey needs the seed and a placeholder is empty, stop that journey and write the unmet precondition in the proof. Do not skip ahead to a screen that assumes login, and do not call the journey passed.
+One seeded MAL account cannot safely back two verification runs at once. MAL rotates the refresh token. Two worktrees that copy the same `"Tokens".refreshtoken` will invalidate each other on the next refresh. This skill does not build seeding tooling. Options, none of them implemented:
 
-Registration is a separate journey. It uses the real MAL sign-up and link flow (email verification, then the MAL OAuth page in the browser). That is where `ZeroTwoRafaeltab` and the vault item are typed. See `features/login.md`.
+- A lock file (`flock`) so only one verification run refreshes that MAL account at a time.
+- A per-worktree database copy plus a rule that only one worktree is allowed to refresh, and it writes the new refresh token back to the shared snapshot.
+- Refresh once, then redistribute the new access token and refresh token to every waiting worktree before any of them call MAL again.
+- More than one MAL test account, one per concurrent run.
+
+Later runs that do have a linked snapshot restore it into the disposable Postgres and log in through the Login screen. Expo secure store keys are `token` and `registerToken` (`Authentication.ClearStorage`). A fresh emulator does not have them.
+
+Registration details are in `features/login.md`. The code screen is reachable on this API when `LOCALMODE` is set and `SENDGRID_API_KEY` does not start with `SG.`: `MailServiceProvider` skips the send and leaves `Users.verifCode` populated. Read that code from the local database and type it with `adb shell input text`. Do not use raw digit keyevents; on the numeric pad they submitted a different code. The cells are `TextView`s around y=1339 on a 1080x2340 emulator. Tapping the leftmost cell and then `input text` of the six digits submitted and moved the auth machine to `open URL`.
 
 ## Doctor
 
@@ -372,27 +376,38 @@ Both scripts are executable and live next to this file. Invoke them with `KURABU
 
 ## Known limitations
 
-Signup cannot finish. `StartUserRegisterCommandHandler` inserts the `Users` row and then sends the verification code through SendGrid (`MailServiceProvider`, `@sendgrid/mail`). The SendGrid account is gone, so `sendHtml` fails. The auth machine returns to `Register page` (`authStateMachine.ts` `Register` `onError`). The passing verify screen is the text `We've sent you an email with a verification code, please enter it below.` That screen is unreachable until mail works. A failed attempt may still leave a `Users` row, because the insert happens before the send. On a disposable database that is harmless; it is not a successful registration. Do not weaken this journey into "the form rendered."
+SendGrid cannot deliver mail. The account is gone. `MailServiceProvider` still requires `SENDGRID_API_KEY` so the process can start. A dummy key logs `API key does not start with "SG."` and, when `LOCALMODE` is set, `sendHtml` returns without calling SendGrid. The register request can then return the JWT, and the app shows `We've sent you an email with a verification code, please enter it below.` The code is `Users.verifCode`. Without `LOCALMODE`, a failed send throws after the insert, the app stays on `Register page`, and the row is not a completed registration.
 
 The From address the API builds is `verification@` plus `EMAIL_DOMAIN` (`EmailAdressHelper`). With the local env above, that is `verification@kurabu.moe`. That is the product sender, not the agents' mailbox.
 
 Password rules on the register form, from the help tooltip and `passReg` in the command handler: 8–30 characters, one digit, one lowercase, one uppercase, one non-word character.
 
-## What this checkout proved
+`requestLogger` prints `req.originalUrl`, and login/register put `email` and `pass` in the query string. `logArg` prints the verify `code`. Redact `api.log` before copying it anywhere. `postRegister` used to `console.info` the whole form event into Metro; that call was removed because it wrote the Kurabu password into `metro.log`.
 
-Checked against the repo and the zerotwo host while writing the skill. Not a live verification run.
+Dev Metro opens a LogBox when `ErrorManager` calls `console.warn`. That overlay covers the form. Its `Dismiss` node can report bounds `[0,0][0,0]`. Dismiss it, or `am force-stop host.exp.exponent` and open the `exp://` URL again, before the next tap. Type one field, press BACK (`keyevent 4`) so the keyboard is not covering the next field, and check the uiautomator text before tapping the button. An immediate Login tap submits empty fields and raises `MissingFormParameterError`.
 
-Checked:
+MAL OAuth cannot finish until a real `CLIENT_ID` and `CLIENT_SECRET` are available outside the repo. See the seed section.
 
-- PR #191 is the merge at `3264342` (`[fix] Make a fresh clone install and build`). Root scripts `yarn install` (via `yarn`) and `yarn build` exist. `@kurabu/app` has no `build` script. API `dev` uses the Windows `set` command in `nodemon.json`.
-- Login, register, and verify strings match `apps/app/src/routes/AuthScreens/`.
-- `apps/app/config.json` and `Config.GetApiRoot()` are the API base URL.
-- `emulator -list-avds` includes `kurabu31`. The Expo Go APK at the default path has `versionName` `2.26.3` and package `host.exp.exponent`.
-- `mise exec node@18` is Node `v18.20.8` and `mise exec java@17` is Temurin 17. The default shell `node` is 22, and `java` is not on `PATH` until mise.
-- `id -nG` in the authoring shell did not include `kvm`, while `/etc/group` lists `rafaeltab` in `kvm`.
-- `yarn --version` is `3.2.4`. `mise exec node@18 java@17 -- yarn install` completed (warnings only). That install was for the git hook, not a proof that the app launches.
+## What the live run proved
 
-Not run: `yarn build`, Postgres, the API, the health `curl`, the emulator, Expo Go install, Metro, login, any feature drive, screenshots, `screenrecord`, and `cleanup.sh` against a live run. `bash -n` was run on the two helper scripts only.
+Ran on zerotwo against this worktree. Evidence is in `$HOME/kurabu-evidence/2026-12-12/` (also linked from the run directory's `evidence/`).
+
+Passed:
+
+- `yarn build` with Node 18 and Java 17, including the OpenAPI generator.
+- Disposable Postgres 14.2, API on port 15000, health body `Example server started on port: 15000`, and the three `SequelizeMeta` names.
+- Headless `kurabu31` via `sg kvm` and `-gpu swiftshader_indirect`. Expo Go `host.exp.exponent` installed from the 2.26.3 APK.
+- Metro `Waiting on http://localhost:19000`, `adb reverse` of 15000, 8081, and 19000, and `exp://127.0.0.1:19000` opening the Login screen.
+- Register form, local mail skip, verify screen, and the six-digit code from `Users.verifCode` moving auth to `open URL`.
+- A short `screenrecord` of the earlier login attempt, plus screenshots of login, register, verify, and the Chrome page.
+
+Failed or not reached:
+
+- `login-seed`, home, search, list, and ranking. No MAL access token.
+- MAL sign-in. Chrome showed an HTTP 401 dialog for `myanimelist.net`, not the OAuth form, because `CLIENT_ID` was the local placeholder.
+- The MAL password file was not typed. It must only be typed into the real MAL form.
+
+`start.ts` logs `env port is 15000` whenever the parsed port is 15000, including when `PORT` is set to that value. That warning is not a failed boot.
 
 ## Maintenance
 

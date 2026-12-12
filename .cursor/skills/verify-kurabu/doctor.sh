@@ -108,10 +108,10 @@ if pid_alive "$RUN_DIR/pids/metro"; then
 else
   bad "metro pid is not alive"
 fi
-if [[ -f "$RUN_DIR/metro.log" ]] && grep -q 'exp://' "$RUN_DIR/metro.log"; then
-  ok "metro.log contains an exp:// URL"
+if [[ -f "$RUN_DIR/metro.log" ]] && grep -q -E 'Waiting on http://localhost:|exp://' "$RUN_DIR/metro.log"; then
+  ok "metro.log shows the dev server is waiting"
 else
-  bad "metro.log has no exp:// URL"
+  bad "metro.log has no Waiting on http://localhost or exp:// URL"
 fi
 
 config_path=""

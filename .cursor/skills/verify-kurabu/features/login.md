@@ -38,4 +38,7 @@ Preconditions:
 - Signup writes the user before it sends mail. A failed send can leave a row. That row is not a completed registration.
 - The verify screen is unreachable while SendGrid cannot send. Do not change the recipe so that staying on Register counts as success.
 - `adb shell input text` mishandles some password characters. If the seed password cannot be entered, report the precondition instead of storing the password in the repo.
+- Dismiss the dev LogBox before the next tap. Press BACK between fields so the keyboard does not eat the next tap. Confirm the email text in a dump before submitting.
+- The verify cells do not submit the database code if you send digit keyevents. Use `adb shell input text` with the six digits from `Users.verifCode`.
+- After a successful code, Chrome may show `https://myanimelist.net requires a username and password`. That is HTTP basic auth from a rejected client id, not the MAL form. Do not type `ZeroTwoRafaeltab` or the MAL password file into it.
 - Help on Login is the `help` icon, title `Login help`. Help on Register is the same icon, title `Register help`.
