@@ -35,5 +35,13 @@ yarn-error.log*
 
 # turbo
 .turbo
-.yarn
+
+# Yarn Berry: commit the binary, plugins, and version metadata; ignore caches.
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
 secret.yaml
