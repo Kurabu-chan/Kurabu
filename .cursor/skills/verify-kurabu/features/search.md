@@ -26,6 +26,7 @@ Preconditions:
 - **Empty submit.** Focus the field, do not type, and send `KEYCODE_ENTER` (`input keyevent 66`). No heading `Search results for:` appears. Screenshot `evidence/search-empty.png`.
 - **Anime match.** Tap the field, type `Cowboy Bebop` (`%s` for the space), send `KEYCODE_ENTER`. The heading is `Search results for: Cowboy Bebop` and a row contains `Cowboy Bebop`. Screenshot `evidence/search-anime.png`.
 - **Open the result.** Tap the `Cowboy Bebop` row. The details headline is `Cowboy Bebop`. Metro logs `Showing details for:`. Screenshot `evidence/search-detail.png`.
+- **Back from detail.** Tap the back button at the top right of the detail page header (left-arrow icon `arrow-alt-circle-left`, placed in `headerRight`). Do not use Android's system BACK key or gesture. The app returns to the previous screen (`Search results for: Cowboy Bebop`). Confirm that screen is shown in a fresh uiautomator dump. Screenshot `evidence/search-detail.png` (if not already taken) and `evidence/search-detail-back.png`.
 - **Manga field.** Open the drawer, tap `Search`, tap `Manga`. The placeholder is `Search for an manga title`. Type a manga title the same way. The heading starts with `Manga search results for: `. Screenshot `evidence/search-manga.png`.
 
 ## Gotchas

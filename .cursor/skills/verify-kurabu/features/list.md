@@ -23,6 +23,7 @@ Preconditions:
 
 - **Anime list.** Open the drawer and tap `List`. The heading is `Your anime list` and the dump contains `KURABU_SEED_WATCHING_TITLE`. Screenshot `evidence/list-anime.png`.
 - **Open that title.** Tap the node whose text is `KURABU_SEED_WATCHING_TITLE`. The details headline is the same text. Metro logs `Showing details for:`. Screenshot `evidence/list-detail.png`.
+- **Back from detail.** Tap the back button at the top right of the detail page header (left-arrow icon `arrow-alt-circle-left`, placed in `headerRight`). Do not use Android's system BACK key or gesture. The app returns to the previous screen (`Your anime list`). Confirm that screen is shown in a fresh uiautomator dump. Screenshot `evidence/list-detail.png` (if not already taken) and `evidence/list-detail-back.png`.
 - **Manga list.** Tap `Manga`. The heading is `Your manga list`. Screenshot `evidence/list-manga.png`. A manga title is required only when the snapshot names `KURABU_SEED_MANGA_TITLE`. If that placeholder is unset, record the manga list as not verified rather than passing on the heading alone.
 
 ## Gotchas

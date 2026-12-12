@@ -15,6 +15,7 @@ This directory is the maintained source for verifying Kurabu's user-facing behav
 - Start every recipe from the doctor-clean baseline unless its preconditions say otherwise.
 - Drive the device with `adb -s "$SERIAL"`. Find controls in a fresh `uiautomator dump`. Tap bounds from that dump.
 - Drawer labels are `Main`, `Search`, `Suggestions`, `Ranking`, `Seasonal`, `List`, `Discord`, and `Logout`. The header title is `Kurabu`.
+- Every journey that opens an anime opens its detail page and returns with the header back button at the top right, with screenshots of the detail page and of the screen after going back, and the return must show the previous screen. Do not use Android's system BACK key or gesture for that return.
 - Home, search, ranking, and list each have `Anime` and `Manga` tabs.
 - Do not open `Discord`. It leaves the app for `https://discord.gg/dSvnuSE7Jg`.
 - Do not press `Logout` unless the recipe says so. Logout clears Expo secure store (`token`, `registerToken`) and reloads.
