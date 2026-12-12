@@ -1,0 +1,2 @@
+List page stuck on spinner with empty watching list (issue #194)
+List detail/back could not run from the list: no anime rows.
